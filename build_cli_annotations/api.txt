@@ -2,7 +2,7 @@ environment:
   sdk: ^3.12.0
 package:build_cli_annotations/build_cli_annotations.dart:
   ArgParser (class extends Object):
-    new (constructor: ArgParser Function({bool allowTrailingOptions, int? usageLineLength}))
+    new (constructor: ArgParser Function({bool allowTrailingOptions = true, int? usageLineLength}))
     allowAnything (constructor: ArgParser Function())
     allowTrailingOptions (getter: bool)
     allowsAnything (getter: bool)
@@ -11,9 +11,9 @@ package:build_cli_annotations/build_cli_annotations.dart:
     usage (getter: String)
     usageLineLength (getter: int?)
     addCommand (method: ArgParser Function(String, [ArgParser?]))
-    addFlag (method: void Function(String, {String? abbr, List<String> aliases, void Function(bool)? callback, bool? defaultsTo, String? help, bool hide, bool hideNegatedUsage, bool negatable}))
-    addMultiOption (method: void Function(String, {String? abbr, List<String> aliases, Iterable<String>? allowed, Map<String, String>? allowedHelp, void Function(List<String>)? callback, Iterable<String>? defaultsTo, String? help, bool hide, bool splitCommas, String? valueHelp}))
-    addOption (method: void Function(String, {String? abbr, List<String> aliases, Iterable<String>? allowed, Map<String, String>? allowedHelp, void Function(String?)? callback, String? defaultsTo, String? help, bool hide, bool mandatory, String? valueHelp}))
+    addFlag (method: void Function(String, {String? abbr, List<String> aliases = [], void Function(bool)? callback, bool? defaultsTo = false, String? help, bool hide = false, bool hideNegatedUsage = false, bool negatable = true}))
+    addMultiOption (method: void Function(String, {String? abbr, List<String> aliases = [], Iterable<String>? allowed, Map<String, String>? allowedHelp, void Function(List<String>)? callback, Iterable<String>? defaultsTo, String? help, bool hide = false, bool splitCommas = true, String? valueHelp}))
+    addOption (method: void Function(String, {String? abbr, List<String> aliases = [], Iterable<String>? allowed, Map<String, String>? allowedHelp, void Function(String?)? callback, String? defaultsTo, String? help, bool hide = false, bool mandatory = false, String? valueHelp}))
     addSeparator (method: void Function(String))
     defaultFor (method: dynamic Function(String))
     findByAbbreviation (method: Option? Function(String))
@@ -32,7 +32,7 @@ package:build_cli_annotations/build_cli_annotations.dart:
     option (method: String? Function(String))
     wasParsed (method: bool Function(String))
   CliOption (class extends Object):
-    new (const constructor: CliOption Function({String? abbr, List<Object>? allowed, Map<Object, String>? allowedHelp, dynamic Function(String)? convert, Object? defaultsTo, String? help, bool? hide, String? name, bool? negatable, bool provideDefaultToOverride, String? valueHelp}))
+    new (const constructor: CliOption Function({String? abbr, List<Object>? allowed, Map<Object, String>? allowedHelp, dynamic Function(String)? convert, Object? defaultsTo, String? help, bool? hide, String? name, bool? negatable, bool provideDefaultToOverride = false, String? valueHelp}))
     abbr (getter: String?)
     allowed (getter: List<Object>?)
     allowedHelp (getter: Map<Object, String>?)
@@ -45,7 +45,7 @@ package:build_cli_annotations/build_cli_annotations.dart:
     provideDefaultToOverride (getter: bool)
     valueHelp (getter: String?)
   CliOptions (class extends Object):
-    new (const constructor: CliOptions Function({bool createCommand}))
+    new (const constructor: CliOptions Function({bool createCommand = false}))
     createCommand (getter: bool)
 dart:core:
   Iterable (referenced)
@@ -55,5 +55,9 @@ dart:core:
   String (referenced)
   bool (referenced)
   int (referenced)
-package:args/src/option.dart:
+package:args/src/arg_parser.dart (^2.6.0):
+  ArgParser (see above)
+package:args/src/arg_results.dart (^2.6.0):
+  ArgResults (see above)
+package:args/src/option.dart (^2.6.0):
   Option (referenced)
