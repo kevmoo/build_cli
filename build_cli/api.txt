@@ -12,16 +12,16 @@ dart:async:
   Stream (referenced)
 dart:core:
   String (referenced)
-package:analyzer/dart/element/element.dart:
+package:analyzer/dart/element/element.dart (>=13.0.0 <15.0.0):
   Element (referenced)
-package:build/src/build_step.dart:
+package:build/src/build_step.dart (^4.0.4):
   BuildStep (referenced)
-package:build/src/builder.dart:
+package:build/src/builder.dart (^4.0.4):
   Builder (referenced)
   BuilderOptions (referenced)
-package:build_cli_annotations/build_cli_annotations.dart:
+package:build_cli_annotations/build_cli_annotations.dart (>=2.1.1 <2.2.0):
   CliOptions (referenced)
-package:source_gen/src/constants/reader.dart:
+package:source_gen/src/constants/reader.dart (^4.1.2):
   ConstantReader (referenced)
-package:source_gen/src/generator_for_annotation.dart:
+package:source_gen/src/generator_for_annotation.dart (^4.1.2):
   GeneratorForAnnotation (referenced)
