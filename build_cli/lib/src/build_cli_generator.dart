@@ -191,19 +191,23 @@ Iterable<String> _generatePopulateParser(
   String typeForOverride(String fieldName, ArgInfo info) {
     assert(info.optionData!.provideDefaultToOverride);
     if (converterDataFromOptions(info.optionData!) == null) {
-      final typeInfo = typeToCode(
+      final typeSource = typeToSource(
         info.dartType,
         library: library,
-        forceNullable: true,
+        onUnresolvable: (e) => throwUnresolvable(e, library),
       );
-      return '$typeInfo ${_overrideParamName(fieldName)},';
+      final suffix = info.dartType.isNullableType ? '' : '?';
+      return '$typeSource$suffix ${_overrideParamName(fieldName)},';
     }
 
-    final targetType = typeToCode(
-      promoteNonNullable(info.dartType, library),
+    final rawTarget = typeToSource(
+      info.dartType,
       library: library,
-      allowUnresolvable: true,
+      onUnresolvable: (e) => e.displayName,
     );
+    final targetType = rawTarget.endsWith('?')
+        ? rawTarget.substring(0, rawTarget.length - 1)
+        : rawTarget;
     fyis.add(
       'The value for [${_overrideParamName(fieldName)}] must be a '
       '[String] that is convertible to [$targetType].',
