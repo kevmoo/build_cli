@@ -3,6 +3,17 @@
 import 'package:build_cli_annotations/build_cli_annotations.dart';
 import 'package:source_gen_test/annotations.dart';
 
+import 'prefixed_types.dart' as prefix
+    show
+        PrefixedCustomValue,
+        PrefixedEnum,
+        PrefixedEnumAlias,
+        PrefixedEnumDirectAlias,
+        PrefixedGenericEnum,
+        PrivateEnumBase,
+        ShadowedEnumBase,
+        UnimportedEnumBase;
+
 @ShouldThrow(
   'Could not handle field `number`. `Duration` is not a supported type.',
 )
@@ -748,3 +759,167 @@ EnumStaticGetter parseEnumStaticGetter(List<String> args) {
 class EnumStaticGetter {
   EnumWithStaticGetter? value;
 }
+
+typedef IdentityAlias<T> = T;
+
+prefix.PrefixedCustomValue? _convertPrefixedValue(String? source) => null;
+
+@ShouldGenerate(r'''
+T _$enumValueHelper<T>(Map<T, String> enumValues, String source) =>
+    enumValues.entries
+        .singleWhere(
+          (e) => e.value == source,
+          orElse: () => throw ArgumentError(
+            '`$source` is not one of the supported values: '
+            '${enumValues.values.join(', ')}',
+          ),
+        )
+        .key;
+
+T? _$nullableEnumValueHelperNullable<T>(
+  Map<T, String> enumValues,
+  String? source,
+) =>
+    source == null ? null : _$enumValueHelper(enumValues, source);
+
+PrefixedImportsTest _$parsePrefixedImportsTestResult(ArgResults result) =>
+    PrefixedImportsTest(
+      directAlias: _$enumValueHelper(
+        _$PrefixedEnumEnumMapBuildCli,
+        result['direct-alias'] as String,
+      ),
+      hiddenAlias: _$enumValueHelper(
+        _$PrefixedEnumAliasEnumMapBuildCli,
+        result['hidden-alias'] as String,
+      ),
+    )
+      ..prefixedEnum = _$nullableEnumValueHelperNullable(
+        _$PrefixedEnumEnumMapBuildCli,
+        result['prefixed-enum'] as String?,
+      )
+      ..identityAlias = _$nullableEnumValueHelperNullable(
+        _$PrefixedEnumEnumMapBuildCli,
+        result['identity-alias'] as String?,
+      )
+      ..genericEnum = _$nullableEnumValueHelperNullable(
+        _$PrefixedGenericEnumEnumMapBuildCli,
+        result['generic-enum'] as String?,
+      )
+      ..convertedValue =
+          _convertPrefixedValue(result['converted-value'] as String?);
+
+const _$PrefixedEnumEnumMapBuildCli = <prefix.PrefixedEnum, String>{
+  prefix.PrefixedEnum.alpha: 'alpha',
+  prefix.PrefixedEnum.beta: 'beta'
+};
+
+const _$PrefixedEnumAliasEnumMapBuildCli = <prefix.PrefixedEnumAlias, String>{
+  prefix.PrefixedEnumAlias.first: 'first',
+  prefix.PrefixedEnumAlias.second: 'second'
+};
+
+const _$PrefixedGenericEnumEnumMapBuildCli =
+    <prefix.PrefixedGenericEnum, String>{
+  prefix.PrefixedGenericEnum.intVal: 'int-val',
+  prefix.PrefixedGenericEnum.privateVal: 'private-val'
+};
+
+/// The value for [convertedValueDefaultOverride] must be a [String] that is convertible to [prefix.PrefixedCustomValue].
+ArgParser _$populatePrefixedImportsTestParser(
+  ArgParser parser, {
+  prefix.PrefixedEnumAlias? hiddenAliasDefaultOverride,
+  prefix.PrefixedEnum? prefixedEnumDefaultOverride,
+  IdentityAlias<prefix.PrefixedEnum>? identityAliasDefaultOverride,
+  prefix.PrefixedGenericEnum<Object>? genericEnumDefaultOverride,
+  String? convertedValueDefaultOverride,
+}) =>
+    parser
+      ..addOption(
+        'direct-alias',
+        allowed: ['alpha', 'beta'],
+      )
+      ..addOption(
+        'hidden-alias',
+        defaultsTo:
+            _$PrefixedEnumAliasEnumMapBuildCli[hiddenAliasDefaultOverride],
+        allowed: ['first', 'second'],
+      )
+      ..addOption(
+        'prefixed-enum',
+        defaultsTo: _$PrefixedEnumEnumMapBuildCli[prefixedEnumDefaultOverride],
+        allowed: ['alpha', 'beta'],
+      )
+      ..addOption(
+        'identity-alias',
+        defaultsTo: _$PrefixedEnumEnumMapBuildCli[identityAliasDefaultOverride],
+        allowed: ['alpha', 'beta'],
+      )
+      ..addOption(
+        'generic-enum',
+        defaultsTo:
+            _$PrefixedGenericEnumEnumMapBuildCli[genericEnumDefaultOverride],
+        allowed: ['int-val', 'private-val'],
+      )
+      ..addOption(
+        'converted-value',
+        defaultsTo: convertedValueDefaultOverride,
+      );
+
+final _$parserForPrefixedImportsTest =
+    _$populatePrefixedImportsTestParser(ArgParser());
+
+PrefixedImportsTest parsePrefixedImportsTest(List<String> args) {
+  final result = _$parserForPrefixedImportsTest.parse(args);
+  return _$parsePrefixedImportsTestResult(result);
+}
+''')
+@CliOptions()
+class PrefixedImportsTest {
+  final prefix.PrefixedEnumDirectAlias directAlias;
+
+  @CliOption(provideDefaultToOverride: true)
+  final prefix.PrefixedEnumAlias hiddenAlias;
+
+  @CliOption(provideDefaultToOverride: true)
+  prefix.PrefixedEnum? prefixedEnum;
+
+  @CliOption(provideDefaultToOverride: true)
+  IdentityAlias<prefix.PrefixedEnum>? identityAlias;
+
+  @CliOption(provideDefaultToOverride: true)
+  prefix.PrefixedGenericEnum<Object>? genericEnum;
+
+  @CliOption(provideDefaultToOverride: true, convert: _convertPrefixedValue)
+  prefix.PrefixedCustomValue? convertedValue;
+
+  PrefixedImportsTest({required this.directAlias, required this.hiddenAlias});
+}
+
+@ShouldThrow(
+  'Cannot refer to `UnimportedEnum` from '
+  '`package:__test__/prefixed_types.dart` in '
+  '`package:__test__/test_input.dart`. '
+  'Add an import for `UnimportedEnum`.',
+)
+@CliOptions()
+class UnresolvableInheritedEnumTest extends prefix.UnimportedEnumBase {}
+
+@ShouldThrow(
+  'Cannot refer to `_PrivateEnum` from '
+  '`package:__test__/prefixed_types.dart` in '
+  '`package:__test__/test_input.dart`. '
+  '`_PrivateEnum` is private to its declaring library.',
+)
+@CliOptions()
+class UnresolvablePrivateEnumTest extends prefix.PrivateEnumBase {}
+
+class ShadowedEnum {}
+
+@ShouldThrow(
+  'Cannot refer to `ShadowedEnum` from '
+  '`package:__test__/prefixed_types.dart` in '
+  '`package:__test__/test_input.dart`. '
+  'Add a prefixed import for `ShadowedEnum`.',
+)
+@CliOptions()
+class UnresolvableShadowedEnumTest extends prefix.ShadowedEnumBase {}

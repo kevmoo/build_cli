@@ -446,4 +446,88 @@ class Options {
     check(result.exitCode).equals(0);
     check(result.stdout as String).contains('Usage: build_cli');
   });
+
+  test('generates compilable code for prefixed and aliased enums', () async {
+    final pkgDir = createSamplePackage();
+    final libDir = Directory(p.join(pkgDir.path, 'lib'))..createSync();
+    final binDir = Directory(p.join(pkgDir.path, 'bin'))..createSync();
+
+    File(p.join(libDir.path, 'enums.dart')).writeAsStringSync('''
+enum Mode { fast, accurate }
+
+enum HiddenMode { first, second }
+
+typedef ModeAlias = HiddenMode;
+''');
+
+    File(p.join(libDir.path, 'options.dart')).writeAsStringSync('''
+import 'package:build_cli_annotations/build_cli_annotations.dart';
+
+import 'enums.dart' as enums show Mode, ModeAlias;
+
+part 'options.g.dart';
+
+@CliOptions()
+class Options {
+  @CliOption(provideDefaultToOverride: true)
+  final enums.Mode mode;
+
+  @CliOption(provideDefaultToOverride: true)
+  final enums.ModeAlias? aliasMode;
+
+  Options({required this.mode, this.aliasMode});
+}
+
+ArgParser populateWithOverrides({
+  enums.Mode? mode,
+  enums.ModeAlias? aliasMode,
+}) => _\$populateOptionsParser(
+  ArgParser(),
+  modeDefaultOverride: mode,
+  aliasModeDefaultOverride: aliasMode,
+);
+''');
+
+    File(p.join(binDir.path, 'main.dart')).writeAsStringSync('''
+import 'package:sample_pkg/enums.dart' as enums;
+import 'package:sample_pkg/options.dart';
+
+void main() {
+  final parsed = parseOptions(['--mode', 'fast', '--alias-mode', 'second']);
+  if (parsed.mode != enums.Mode.fast ||
+      parsed.aliasMode != enums.ModeAlias.second) {
+    throw StateError('Unexpected parsed values: \${parsed.mode}, \${parsed.aliasMode}');
+  }
+  final parser = populateWithOverrides(
+    mode: enums.Mode.accurate,
+    aliasMode: enums.ModeAlias.first,
+  );
+  final defaulted = parser.parse([]);
+  if (defaulted['mode'] != 'accurate' || defaulted['alias-mode'] != 'first') {
+    throw StateError('Unexpected defaults: \${defaulted['mode']}, \${defaulted['alias-mode']}');
+  }
+}
+''');
+
+    final out = StringBuffer();
+    final err = StringBuffer();
+    final code = await runBuildCli(
+      [],
+      workingDirectory: pkgDir.path,
+      out: out,
+      err: err,
+    );
+
+    check(code).equals(0);
+    check(err.toString()).isEmpty;
+
+    final runResult = await Process.run(Platform.resolvedExecutable, [
+      'bin/main.dart',
+    ], workingDirectory: pkgDir.path);
+    check(
+      runResult.exitCode,
+      because: 'stderr: ${runResult.stderr}\nstdout: ${runResult.stdout}',
+    ).equals(0);
+    check(runResult.stderr as String).isEmpty;
+  });
 }

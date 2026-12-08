@@ -1,19 +1,36 @@
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:source_helper/source_helper.dart';
 
-String enumValueMapFromType(DartType targetType) {
+import 'util.dart';
+
+String enumValueMapFromType(DartType targetType, LibraryElement library) {
+  final enumType = switch (targetType.element) {
+    final EnumElement enumElement =>
+      tryStaticTargetTypeCode(enumElement.thisType, library) ??
+          staticTargetTypeCode(targetType, library),
+    _ => staticTargetTypeCode(targetType, library),
+  };
   final items = targetType.enumConstants.map(
     (e) =>
-        '  ${targetType.element!.name}.${e.name}: '
+        '  $enumType.${e.name}: '
         '${escapeDartString(e.name!.kebab)}',
   );
 
-  return 'const ${enumConstMapName(targetType)} = '
-      '<${targetType.element!.name}, String>{\n${items.join(',\n')}\n};';
+  return 'const ${enumConstMapName(targetType, library)} = '
+      '<$enumType, String>{\n${items.join(',\n')}\n};';
 }
 
-String enumConstMapName(DartType targetType) =>
-    '_\$${targetType.element!.name}EnumMapBuildCli';
+String enumConstMapName(DartType targetType, LibraryElement library) {
+  if (targetType.element case final EnumElement enumElement
+      when tryStaticTargetTypeCode(enumElement.thisType, library) == null) {
+    final aliasName = unwrapTypeParameterAlias(targetType).alias?.element.name;
+    if (aliasName != null) {
+      return '_\$${aliasName}EnumMapBuildCli';
+    }
+  }
+  return '_\$${targetType.element!.name}EnumMapBuildCli';
+}
 
 const enumValueHelperFunctionName = r'_$enumValueHelper';
 
