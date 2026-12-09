@@ -2,8 +2,6 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:source_helper/source_helper.dart';
 
-import 'util.dart';
-
 String enumValueMapFromType(DartType targetType, LibraryElement library) {
   final enumType = _enumTargetSource(targetType, library);
   final items = targetType.enumConstants.map(
@@ -17,55 +15,17 @@ String enumValueMapFromType(DartType targetType, LibraryElement library) {
 }
 
 String enumConstMapName(DartType targetType, LibraryElement library) {
-  if (targetType.element case final EnumElement enumElement
-      when _tryStaticTarget(enumElement.thisType, library) == null) {
-    final aliasName = _unwrapTypeParameterAlias(targetType).alias?.element.name;
-    if (aliasName != null) {
-      return '_\$${aliasName}EnumMapBuildCli';
-    }
-  }
-  return '_\$${targetType.element!.name}EnumMapBuildCli';
+  final enumType = _enumTargetSource(targetType, library);
+  return '_\$${enumType.split('.').last}EnumMapBuildCli';
 }
 
-String _enumTargetSource(DartType targetType, LibraryElement library) {
-  if (targetType.element case final EnumElement enumElement) {
-    if (_tryStaticTarget(enumElement.thisType, library) case final name?) {
-      return name;
-    }
-  }
-  final unwrapped = _unwrapTypeParameterAlias(targetType);
-  return _tryStaticTarget(unwrapped, library) ??
-      typeToSource(
-        unwrapped,
-        library: library,
-        onUnresolvable: (e) => throwUnresolvable(e, library),
-      );
-}
-
-String? _tryStaticTarget(DartType type, LibraryElement library) {
-  final code = typeToSource(type, library: library, onUnresolvable: (_) => '');
-  final genericStart = code.indexOf('<');
-  final stripped = genericStart == -1 ? code : code.substring(0, genericStart);
-  final base = stripped.endsWith('?')
-      ? stripped.substring(0, stripped.length - 1)
-      : stripped;
-  return base.isEmpty ? null : base;
-}
-
-DartType _unwrapTypeParameterAlias(DartType type) {
-  var current = type;
-  while (true) {
-    final alias = current.alias;
-    if (alias?.element.aliasedType case final TypeParameterType param) {
-      final index = alias!.element.typeParameters.indexOf(param.element);
-      if (index >= 0) {
-        current = alias.typeArguments[index];
-        continue;
-      }
-    }
-    return current;
-  }
-}
+String _enumTargetSource(DartType targetType, LibraryElement library) =>
+    tryElementToSource(targetType.element!, library: library) ??
+    staticTargetToSource(
+      targetType,
+      library: library,
+      onUnresolvable: (e) => throwUnresolvableElement(e, library),
+    );
 
 const enumValueHelperFunctionName = r'_$enumValueHelper';
 

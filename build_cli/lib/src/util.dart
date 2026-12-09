@@ -66,20 +66,3 @@ void validatePubspecSdkConstraint(
     }
   }
 }
-
-Never throwUnresolvable(Element element, LibraryElement library) {
-  final name = element.displayName;
-  final source = switch (element.library?.uri) {
-    final uri? => ' from `$uri`',
-    null => '',
-  };
-  final hint = element.isPrivate
-      ? '`$name` is private to its declaring library.'
-      : library.firstFragment.scope.lookup(name).getter != null
-      ? 'Add a prefixed import for `$name`.'
-      : 'Add an import for `$name`.';
-  throw InvalidGenerationSourceError(
-    'Cannot refer to `$name`$source in `${library.uri}`. $hint',
-    element: element,
-  );
-}

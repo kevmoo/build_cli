@@ -24,10 +24,10 @@ const _iterableChecker = TypeChecker.typeNamed(
 );
 
 class ConverterData {
-  final String name;
+  final ExecutableElement function;
   final bool nullable;
 
-  ConverterData(this.name, this.nullable);
+  ConverterData(this.function, this.nullable);
 }
 
 ConverterData? converterDataFromOptions(CliOption option) =>
@@ -391,10 +391,7 @@ ConverterData? _parseConvertData(
       'type `${element.type.toStringNonNullable()}`.',
     );
   }
-  return ConverterData(
-    functionElement.name!,
-    formalParams.first.type.isNullableType,
-  );
+  return ConverterData(functionElement, formalParams.first.type.isNullableType);
 }
 
 /// Returns the entry of [items] for the enum value [source].

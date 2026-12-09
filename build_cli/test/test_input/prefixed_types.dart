@@ -1,6 +1,10 @@
+import 'package:build_cli_annotations/build_cli_annotations.dart';
+
 enum PrefixedEnum { alpha, beta }
 
 typedef PrefixedEnumDirectAlias = PrefixedEnum;
+
+typedef NullablePrefixedEnum = PrefixedEnum?;
 
 enum HiddenEnum { first, second }
 
@@ -11,6 +15,15 @@ class _PrivateTypeArg {}
 enum PrefixedGenericEnum<T> { intVal<int>(), privateVal<_PrivateTypeArg>() }
 
 class PrefixedCustomValue {}
+
+PrefixedCustomValue? convertPrefixedValue(String? source) => null;
+
+String? _privateConverter(String? source) => source;
+
+class PrivateConverterBase {
+  @CliOption(convert: _privateConverter)
+  String? hiddenConverted;
+}
 
 enum UnimportedEnum { a, b }
 

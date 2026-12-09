@@ -458,12 +458,14 @@ enum Mode { fast, accurate }
 enum HiddenMode { first, second }
 
 typedef ModeAlias = HiddenMode;
+
+int? parsePort(String? source) => source == null ? null : int.parse(source);
 ''');
 
     File(p.join(libDir.path, 'options.dart')).writeAsStringSync('''
 import 'package:build_cli_annotations/build_cli_annotations.dart';
 
-import 'enums.dart' as enums show Mode, ModeAlias;
+import 'enums.dart' as enums show Mode, ModeAlias, parsePort;
 
 part 'options.g.dart';
 
@@ -475,7 +477,10 @@ class Options {
   @CliOption(provideDefaultToOverride: true)
   final enums.ModeAlias? aliasMode;
 
-  Options({required this.mode, this.aliasMode});
+  @CliOption(convert: enums.parsePort)
+  final int? port;
+
+  Options({required this.mode, this.aliasMode, this.port});
 }
 
 ArgParser populateWithOverrides({
@@ -493,10 +498,20 @@ import 'package:sample_pkg/enums.dart' as enums;
 import 'package:sample_pkg/options.dart';
 
 void main() {
-  final parsed = parseOptions(['--mode', 'fast', '--alias-mode', 'second']);
+  final parsed = parseOptions([
+    '--mode',
+    'fast',
+    '--alias-mode',
+    'second',
+    '--port',
+    '8080',
+  ]);
   if (parsed.mode != enums.Mode.fast ||
-      parsed.aliasMode != enums.ModeAlias.second) {
-    throw StateError('Unexpected parsed values: \${parsed.mode}, \${parsed.aliasMode}');
+      parsed.aliasMode != enums.ModeAlias.second ||
+      parsed.port != 8080) {
+    throw StateError(
+      'Unexpected parsed values: \${parsed.mode}, \${parsed.aliasMode}, \${parsed.port}',
+    );
   }
   final parser = populateWithOverrides(
     mode: enums.Mode.accurate,

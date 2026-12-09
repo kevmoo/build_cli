@@ -191,23 +191,21 @@ Iterable<String> _generatePopulateParser(
   String typeForOverride(String fieldName, ArgInfo info) {
     assert(info.optionData!.provideDefaultToOverride);
     if (converterDataFromOptions(info.optionData!) == null) {
-      final typeSource = typeToSource(
+      final typeInfo = typeToSource(
         info.dartType,
         library: library,
-        onUnresolvable: (e) => throwUnresolvable(e, library),
+        nullable: true,
+        onUnresolvable: (e) => throwUnresolvableElement(e, library),
       );
-      final suffix = info.dartType.isNullableType ? '' : '?';
-      return '$typeSource$suffix ${_overrideParamName(fieldName)},';
+      return '$typeInfo ${_overrideParamName(fieldName)},';
     }
 
-    final rawTarget = typeToSource(
+    final targetType = typeToSource(
       info.dartType,
       library: library,
+      nullable: false,
       onUnresolvable: (e) => e.displayName,
     );
-    final targetType = rawTarget.endsWith('?')
-        ? rawTarget.substring(0, rawTarget.length - 1)
-        : rawTarget;
     fyis.add(
       'The value for [${_overrideParamName(fieldName)}] must be a '
       '[String] that is convertible to [$targetType].',
@@ -264,11 +262,16 @@ String _deserializeForField(
   final argName = _getArgNameStringLiteral(field);
   final argAccess = 'result[$argName]';
 
-  final convertName = converterDataFromOptions(info.optionData!);
-  if (convertName != null) {
+  final convertData = converterDataFromOptions(info.optionData!);
+  if (convertData != null) {
     assert(info.argType == ArgType.option);
-    final nullableBit = convertName.nullable ? '?' : '';
-    return '${convertName.name}($argAccess as String$nullableBit)';
+    final convertName = elementToSource(
+      convertData.function,
+      library: library,
+      onUnresolvable: (e) => throwUnresolvableElement(e, library),
+    );
+    final nullableBit = convertData.nullable ? '?' : '';
+    return '$convertName($argAccess as String$nullableBit)';
   }
 
   if (stringChecker.isExactlyType(targetType) ||

@@ -58,6 +58,7 @@ Future<void> main() async {
         'theAnswer',
         'TwoNonDefaultConstructors',
         'UnresolvableInheritedEnumTest',
+        'UnresolvablePrivateConverterTest',
         'UnresolvablePrivateEnumTest',
         'UnresolvableShadowedEnumTest',
         'UnsupportedFieldType',
