@@ -2,8 +2,8 @@
 
 - Qualify prefixed and aliased types (such as prefixed enums, default-override
   parameters, and prefixed `@CliOption(convert: ...)` functions) in generated
-  code using `package:source_helper` `^1.6.0`, and report a generation error
-  when an emitted declaration is not in scope.
+  code, and report a generation error when an emitted declaration is not in
+  scope.
 - Fixed the README `parseOptions` example, which threw `ArgumentError` instead
   of the `FormatException` the real example uses. README snippets are now
   sourced from `example/example.dart` and checked in CI.
