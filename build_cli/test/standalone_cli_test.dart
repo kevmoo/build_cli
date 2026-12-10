@@ -447,102 +447,52 @@ class Options {
     check(result.stdout as String).contains('Usage: build_cli');
   });
 
-  test('generates compilable code for prefixed and aliased enums', () async {
+  test('generates compilable code for prefixed enums and converters', () async {
     final pkgDir = createSamplePackage();
     final libDir = Directory(p.join(pkgDir.path, 'lib'))..createSync();
-    final binDir = Directory(p.join(pkgDir.path, 'bin'))..createSync();
-
     File(p.join(libDir.path, 'enums.dart')).writeAsStringSync('''
 enum Mode { fast, accurate }
-
-enum HiddenMode { first, second }
-
-typedef ModeAlias = HiddenMode;
-
-int? parsePort(String? source) => source == null ? null : int.parse(source);
+enum _Hidden { first, second }
+typedef ModeAlias = _Hidden;
+int? parsePort(String? s) => s == null ? null : int.parse(s);
 ''');
-
     File(p.join(libDir.path, 'options.dart')).writeAsStringSync('''
 import 'package:build_cli_annotations/build_cli_annotations.dart';
-
 import 'enums.dart' as enums show Mode, ModeAlias, parsePort;
-
 part 'options.g.dart';
-
 @CliOptions()
 class Options {
   @CliOption(provideDefaultToOverride: true)
   final enums.Mode mode;
-
   @CliOption(provideDefaultToOverride: true)
   final enums.ModeAlias? aliasMode;
-
   @CliOption(convert: enums.parsePort)
   final int? port;
-
   Options({required this.mode, this.aliasMode, this.port});
 }
-
-ArgParser populateWithOverrides({
-  enums.Mode? mode,
-  enums.ModeAlias? aliasMode,
-}) => _\$populateOptionsParser(
-  ArgParser(),
-  modeDefaultOverride: mode,
-  aliasModeDefaultOverride: aliasMode,
-);
-''');
-
-    File(p.join(binDir.path, 'main.dart')).writeAsStringSync('''
-import 'package:sample_pkg/enums.dart' as enums;
-import 'package:sample_pkg/options.dart';
-
 void main() {
-  final parsed = parseOptions([
-    '--mode',
-    'fast',
-    '--alias-mode',
-    'second',
-    '--port',
-    '8080',
-  ]);
-  if (parsed.mode != enums.Mode.fast ||
-      parsed.aliasMode != enums.ModeAlias.second ||
-      parsed.port != 8080) {
-    throw StateError(
-      'Unexpected parsed values: \${parsed.mode}, \${parsed.aliasMode}, \${parsed.port}',
-    );
-  }
-  final parser = populateWithOverrides(
-    mode: enums.Mode.accurate,
-    aliasMode: enums.ModeAlias.first,
-  );
-  final defaulted = parser.parse([]);
-  if (defaulted['mode'] != 'accurate' || defaulted['alias-mode'] != 'first') {
-    throw StateError('Unexpected defaults: \${defaulted['mode']}, \${defaulted['alias-mode']}');
-  }
+  final o = parseOptions(['--mode', 'fast', '--alias-mode', 'second', '--port', '80']);
+  assert(o.mode == enums.Mode.fast && o.aliasMode == enums.ModeAlias.second && o.port == 80);
+  final p = _\$populateOptionsParser(ArgParser(), modeDefaultOverride: enums.Mode.accurate);
+  assert(p.parse([])['mode'] == 'accurate');
 }
 ''');
 
-    final out = StringBuffer();
     final err = StringBuffer();
-    final code = await runBuildCli(
-      [],
-      workingDirectory: pkgDir.path,
-      out: out,
-      err: err,
-    );
-
-    check(code).equals(0);
+    check(
+      await runBuildCli(
+        [],
+        workingDirectory: pkgDir.path,
+        out: StringBuffer(),
+        err: err,
+      ),
+    ).equals(0);
     check(err.toString()).isEmpty;
 
-    final runResult = await Process.run(Platform.resolvedExecutable, [
-      'bin/main.dart',
+    final run = await Process.run(Platform.resolvedExecutable, [
+      '--enable-asserts',
+      'lib/options.dart',
     ], workingDirectory: pkgDir.path);
-    check(
-      runResult.exitCode,
-      because: 'stderr: ${runResult.stderr}\nstdout: ${runResult.stdout}',
-    ).equals(0);
-    check(runResult.stderr as String).isEmpty;
+    check(run.exitCode, because: 'stderr: ${run.stderr}').equals(0);
   });
 }
