@@ -3,6 +3,15 @@
 import 'package:build_cli_annotations/build_cli_annotations.dart';
 import 'package:source_gen_test/annotations.dart';
 
+import 'prefixed_types.dart' as prefix
+    show
+        PrefixedCustomValue,
+        PrefixedEnum,
+        PrefixedEnumAlias,
+        PrivateConverterBase,
+        UnimportedEnumBase,
+        convertPrefixedValue;
+
 @ShouldThrow(
   'Could not handle field `number`. `Duration` is not a supported type.',
 )
@@ -748,3 +757,112 @@ EnumStaticGetter parseEnumStaticGetter(List<String> args) {
 class EnumStaticGetter {
   EnumWithStaticGetter? value;
 }
+
+@ShouldGenerate(r'''
+T _$enumValueHelper<T>(Map<T, String> enumValues, String source) =>
+    enumValues.entries
+        .singleWhere(
+          (e) => e.value == source,
+          orElse: () => throw ArgumentError(
+            '`$source` is not one of the supported values: '
+            '${enumValues.values.join(', ')}',
+          ),
+        )
+        .key;
+
+T? _$nullableEnumValueHelperNullable<T>(
+  Map<T, String> enumValues,
+  String? source,
+) =>
+    source == null ? null : _$enumValueHelper(enumValues, source);
+
+PrefixedImportsTest _$parsePrefixedImportsTestResult(ArgResults result) =>
+    PrefixedImportsTest(
+      hiddenAlias: _$enumValueHelper(
+        _$PrefixedEnumAliasEnumMapBuildCli,
+        result['hidden-alias'] as String,
+      ),
+    )
+      ..prefixedEnum = _$nullableEnumValueHelperNullable(
+        _$PrefixedEnumEnumMapBuildCli,
+        result['prefixed-enum'] as String?,
+      )
+      ..convertedValue =
+          prefix.convertPrefixedValue(result['converted-value'] as String?);
+
+const _$PrefixedEnumAliasEnumMapBuildCli = <prefix.PrefixedEnumAlias, String>{
+  prefix.PrefixedEnumAlias.first: 'first',
+  prefix.PrefixedEnumAlias.second: 'second'
+};
+
+const _$PrefixedEnumEnumMapBuildCli = <prefix.PrefixedEnum, String>{
+  prefix.PrefixedEnum.alpha: 'alpha',
+  prefix.PrefixedEnum.beta: 'beta'
+};
+
+/// The value for [convertedValueDefaultOverride] must be a [String] that is convertible to [prefix.PrefixedCustomValue].
+ArgParser _$populatePrefixedImportsTestParser(
+  ArgParser parser, {
+  prefix.PrefixedEnumAlias? hiddenAliasDefaultOverride,
+  prefix.PrefixedEnum? prefixedEnumDefaultOverride,
+  String? convertedValueDefaultOverride,
+}) =>
+    parser
+      ..addOption(
+        'hidden-alias',
+        defaultsTo:
+            _$PrefixedEnumAliasEnumMapBuildCli[hiddenAliasDefaultOverride],
+        allowed: ['first', 'second'],
+      )
+      ..addOption(
+        'prefixed-enum',
+        defaultsTo: _$PrefixedEnumEnumMapBuildCli[prefixedEnumDefaultOverride],
+        allowed: ['alpha', 'beta'],
+      )
+      ..addOption(
+        'converted-value',
+        defaultsTo: convertedValueDefaultOverride,
+      );
+
+final _$parserForPrefixedImportsTest =
+    _$populatePrefixedImportsTestParser(ArgParser());
+
+PrefixedImportsTest parsePrefixedImportsTest(List<String> args) {
+  final result = _$parserForPrefixedImportsTest.parse(args);
+  return _$parsePrefixedImportsTestResult(result);
+}
+''')
+@CliOptions()
+class PrefixedImportsTest {
+  @CliOption(provideDefaultToOverride: true)
+  final prefix.PrefixedEnumAlias hiddenAlias;
+
+  @CliOption(provideDefaultToOverride: true)
+  prefix.PrefixedEnum? prefixedEnum;
+
+  @CliOption(
+    provideDefaultToOverride: true,
+    convert: prefix.convertPrefixedValue,
+  )
+  prefix.PrefixedCustomValue? convertedValue;
+
+  PrefixedImportsTest({required this.hiddenAlias});
+}
+
+@ShouldThrow(
+  'Cannot refer to `_privateConverter` from '
+  '`package:__test__/prefixed_types.dart` in '
+  '`package:__test__/test_input.dart`. '
+  '`_privateConverter` is private to its declaring library.',
+)
+@CliOptions()
+class UnresolvablePrivateConverterTest extends prefix.PrivateConverterBase {}
+
+@ShouldThrow(
+  'Cannot refer to `UnimportedEnum` from '
+  '`package:__test__/prefixed_types.dart` in '
+  '`package:__test__/test_input.dart`. '
+  'Add an import for `UnimportedEnum`.',
+)
+@CliOptions()
+class UnresolvableInheritedEnumTest extends prefix.UnimportedEnumBase {}

@@ -446,4 +446,53 @@ class Options {
     check(result.exitCode).equals(0);
     check(result.stdout as String).contains('Usage: build_cli');
   });
+
+  test('generates compilable code for prefixed enums and converters', () async {
+    final pkgDir = createSamplePackage();
+    final libDir = Directory(p.join(pkgDir.path, 'lib'))..createSync();
+    File(p.join(libDir.path, 'enums.dart')).writeAsStringSync('''
+enum Mode { fast, accurate }
+enum _Hidden { first, second }
+typedef ModeAlias = _Hidden;
+int? parsePort(String? s) => s == null ? null : int.parse(s);
+''');
+    File(p.join(libDir.path, 'options.dart')).writeAsStringSync('''
+import 'package:build_cli_annotations/build_cli_annotations.dart';
+import 'enums.dart' as enums show Mode, ModeAlias, parsePort;
+part 'options.g.dart';
+@CliOptions()
+class Options {
+  @CliOption(provideDefaultToOverride: true)
+  final enums.Mode mode;
+  @CliOption(provideDefaultToOverride: true)
+  final enums.ModeAlias? aliasMode;
+  @CliOption(convert: enums.parsePort)
+  final int? port;
+  Options({required this.mode, this.aliasMode, this.port});
+}
+void main() {
+  final o = parseOptions(['--mode', 'fast', '--alias-mode', 'second', '--port', '80']);
+  assert(o.mode == enums.Mode.fast && o.aliasMode == enums.ModeAlias.second && o.port == 80);
+  final p = _\$populateOptionsParser(ArgParser(), modeDefaultOverride: enums.Mode.accurate);
+  assert(p.parse([])['mode'] == 'accurate');
+}
+''');
+
+    final err = StringBuffer();
+    check(
+      await runBuildCli(
+        [],
+        workingDirectory: pkgDir.path,
+        out: StringBuffer(),
+        err: err,
+      ),
+    ).equals(0);
+    check(err.toString()).isEmpty;
+
+    final run = await Process.run(Platform.resolvedExecutable, [
+      '--enable-asserts',
+      'lib/options.dart',
+    ], workingDirectory: pkgDir.path);
+    check(run.exitCode, because: 'stderr: ${run.stderr}').equals(0);
+  });
 }

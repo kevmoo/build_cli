@@ -87,6 +87,8 @@ Iterable<String> _generateForAnnotatedElement(
     key: (f) => (f as FieldElement).name!,
   );
 
+  final library = element.library;
+
   // Get the constructor to use for the factory
   final populateParserName = '_\$populate${element.name}Parser';
   final parserFieldName = '_\$parserFor${element.name}';
@@ -101,7 +103,7 @@ ${element.name} $resultParserName(ArgResults result) =>''');
   String deserializeForField(
     String fieldName, {
     FormalParameterElement? ctorParam,
-  }) => _deserializeForField(fields[fieldName]!, ctorParam, fields);
+  }) => _deserializeForField(fields[fieldName]!, ctorParam, fields, library);
 
   final usedFields = _writeConstructorInvocation(
     buffer,
@@ -122,7 +124,7 @@ ${element.name} $resultParserName(ArgResults result) =>''');
   }
   yield buffer.toString();
 
-  yield* _generatePopulateParser(populateParserName, fields);
+  yield* _generatePopulateParser(populateParserName, fields, library);
 
   yield 'final $parserFieldName = $populateParserName(ArgParser());';
 
@@ -176,6 +178,7 @@ T _$badNumberFormat<T extends num>(
 Iterable<String> _generatePopulateParser(
   String populateParserName,
   Map<String, FieldElement> fields,
+  LibraryElement library,
 ) sync* {
   final provideOverrides = fields.map(
     (k, v) => MapEntry(k, ArgInfo.fromField(v)),
@@ -187,19 +190,27 @@ Iterable<String> _generatePopulateParser(
   /// override in via the source type. You have to pass it in as a [String].
   String typeForOverride(String fieldName, ArgInfo info) {
     assert(info.optionData!.provideDefaultToOverride);
-    String typeInfo;
     if (converterDataFromOptions(info.optionData!) == null) {
-      typeInfo = info.dartType.toStringNonNullable();
-    } else {
-      fyis.add(
-        'The value for [${_overrideParamName(fieldName)}] must be a '
-        '[String] that is convertible to '
-        '[${info.dartType.toStringNonNullable()}].',
+      final typeInfo = typeToSource(
+        info.dartType,
+        library: library,
+        nullable: true,
+        onUnresolvable: (e) => throwUnresolvableElement(e, library),
       );
-      typeInfo = 'String';
+      return '$typeInfo ${_overrideParamName(fieldName)},';
     }
 
-    return '$typeInfo? ${_overrideParamName(fieldName)},';
+    final targetType = typeToSource(
+      info.dartType,
+      library: library,
+      nullable: false,
+      onUnresolvable: (e) => e.displayName,
+    );
+    fyis.add(
+      'The value for [${_overrideParamName(fieldName)}] must be a '
+      '[String] that is convertible to [$targetType].',
+    );
+    return 'String? ${_overrideParamName(fieldName)},';
   }
 
   var overrideArgs = '';
@@ -215,13 +226,13 @@ Iterable<String> _generatePopulateParser(
     ..write(
       'ArgParser $populateParserName(ArgParser parser$overrideArgs) => parser',
     );
-  final enumTypes = <DartType>{};
+  final enumMapNames = <String>{};
   for (var f in fields.values) {
-    if (f.type.isEnum && enumTypes.add(f.type)) {
-      yield enumValueMapFromType(f.type);
+    if (f.type.isEnum && enumMapNames.add(enumConstMapName(f.type, library))) {
+      yield enumValueMapFromType(f.type, library);
     }
 
-    _parserOptionFor(buffer, f);
+    _parserOptionFor(buffer, f, library);
   }
   buffer.write(';');
   yield buffer.toString();
@@ -239,6 +250,7 @@ String _deserializeForField(
   FieldElement field,
   FormalParameterElement? ctorParam,
   Map<String, FieldElement> allFields,
+  LibraryElement library,
 ) {
   final info = ArgInfo.fromField(field);
   final special = _deserializeSpecialField(info.argType, field, allFields);
@@ -250,11 +262,16 @@ String _deserializeForField(
   final argName = _getArgNameStringLiteral(field);
   final argAccess = 'result[$argName]';
 
-  final convertName = converterDataFromOptions(info.optionData!);
-  if (convertName != null) {
+  final convertData = converterDataFromOptions(info.optionData!);
+  if (convertData != null) {
     assert(info.argType == ArgType.option);
-    final nullableBit = convertName.nullable ? '?' : '';
-    return '${convertName.name}($argAccess as String$nullableBit)';
+    final convertName = elementToSource(
+      convertData.function,
+      library: library,
+      onUnresolvable: (e) => throwUnresolvableElement(e, library),
+    );
+    final nullableBit = convertData.nullable ? '?' : '';
+    return '$convertName($argAccess as String$nullableBit)';
   }
 
   if (stringChecker.isExactlyType(targetType) ||
@@ -271,7 +288,8 @@ String _deserializeForField(
         : enumValueHelperFunctionName;
     final nullableBit = targetType.isNullableType ? '?' : '';
     return '$helperName('
-        '${enumConstMapName(targetType)}, $argAccess as String$nullableBit,)';
+        '${enumConstMapName(targetType, library)}, '
+        '$argAccess as String$nullableBit,)';
   }
 
   if (info.argType == ArgType.multiOption) {
@@ -363,7 +381,11 @@ String _getArgName(FieldElement element) =>
 String _getArgNameStringLiteral(FieldElement element) =>
     escapeDartString(_getArgName(element));
 
-void _parserOptionFor(StringBuffer buffer, FieldElement element) {
+void _parserOptionFor(
+  StringBuffer buffer,
+  FieldElement element,
+  LibraryElement library,
+) {
   final info = ArgInfo.fromField(element);
 
   switch (info.argType) {
@@ -395,7 +417,7 @@ void _parserOptionFor(StringBuffer buffer, FieldElement element) {
     buffer.write(', valueHelp: ${escapeDartString(options.valueHelp!)}');
   }
 
-  final defaultsToValues = _defaultsToValuesFor(element, info);
+  final defaultsToValues = _defaultsToValuesFor(element, info, library);
   if (defaultsToValues.isNotEmpty) {
     assert(defaultsToValues.length <= 2);
     buffer.write(', defaultsTo: ${defaultsToValues.join(' ?? ')}');
@@ -430,14 +452,18 @@ void _parserOptionFor(StringBuffer buffer, FieldElement element) {
   buffer.writeln(',)');
 }
 
-List<String> _defaultsToValuesFor(FieldElement element, ArgInfo info) {
+List<String> _defaultsToValuesFor(
+  FieldElement element,
+  ArgInfo info,
+  LibraryElement library,
+) {
   final options = info.optionData!;
   final defaultsToValues = <String>[];
 
   if (options.provideDefaultToOverride) {
     if (info.dartType.isEnum) {
       defaultsToValues.add(
-        '${enumConstMapName(element.type)}'
+        '${enumConstMapName(element.type, library)}'
         '[${_overrideParamName(element.name!)}]',
       );
     } else {
